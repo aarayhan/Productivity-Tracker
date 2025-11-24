@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="Trackify - Track your productivity with tasks, pomodoro timer, and analytics">
+    <link rel="icon" type="image/png" href="assets/Trackify-icon.png">
+    <link rel="stylesheet" href="src/output.css">
+    <title>Trackify - Track Your Productivity</title>
+</head>
+<body class="bg-gray-50">
+    
+<!-- Toast Notification Container -->
+<div id="toastContainer" class="fixed top-20 right-4 z-50 space-y-2"></div>
+
+<!-- Delete Confirmation Modal -->
+<div id="deleteModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center">
+    <div class="bg-white rounded-lg p-6 max-w-md w-full mx-4 transform transition-all">
+        <h3 class="text-xl font-semibold mb-4">Confirm Delete</h3>
+        <p class="text-gray-600 mb-6">Are you sure you want to delete this task? This action cannot be undone.</p>
+        <div class="flex gap-3 justify-end">
+            <button onclick="tracker.cancelDelete()" class="bg-gray-200 hover:bg-gray-300 focus:outline-2 focus:outline-offset-2 focus:outline-gray-400 active:bg-gray-400 text-gray-700 px-4 py-2 rounded-md font-medium transition">
+                Cancel
+            </button>
+            <button onclick="tracker.confirmDelete()" class="bg-purple-500 hover:bg-purple-600 focus:outline-2 focus:outline-offset-2 focus:outline-purple-500 active:bg-purple-700 text-white px-4 py-2 rounded-md font-medium transition">
+                Delete
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Loading Overlay -->
+<div id="loadingOverlay" class="hidden fixed inset-0 bg-black bg-opacity-30 z-40 flex items-center justify-center">
+    <div class="bg-white rounded-lg p-6">
+        <div class="animate-spin rounded-full h-12 w-12 border-b-2 border-violet-500"></div>
+    </div>
+</div>
+
+<!-- Login/Register Modal -->
+<div id="authModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg p-6 max-w-md w-full transform transition-all">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-2xl font-bold text-gray-800" id="authModalTitle">Welcome Back</h3>
+            <button onclick="tracker.hideAuthModal()" class="text-gray-400 hover:text-gray-600 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Login Form -->
+        <form id="loginForm" class="space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Email</label>
+                <input type="email" id="loginEmail" required placeholder="your.email@example.com"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
+                <input type="password" id="loginPassword" required placeholder="Enter your password"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500">
+            </div>
+            <button type="submit" class="w-full bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md hover:shadow-lg">
+                Sign In
+            </button>
+        </form>
+
+        <!-- Register Form -->
+        <form id="registerForm" class="hidden space-y-4">
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Username</label>
+                <input type="text" id="registerName" required placeholder="Choose a username"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500">
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Email</label>
+                <input type="email" id="registerEmail" required placeholder="your.email@example.com"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500">
+                <div id="emailError" class="hidden mt-2 p-3 bg-red-50 border border-red-200 rounded-lg">
+                    <p class="text-sm text-red-600 font-medium">This email is already registered. Please use a different email or sign in.</p>
+                </div>
+            </div>
+            <div>
+                <label class="block text-sm font-semibold text-gray-700 mb-2">Password</label>
+                <input type="password" id="registerPassword" required placeholder="Create a password"
+                    class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500">
+            </div>
+            <button type="submit" class="w-full bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md hover:shadow-lg">
+                Create Account
+            </button>
+        </form>
+
+        <!-- Toggle between Login/Register -->
+        <div class="mt-4 text-center">
+            <button id="toggleAuthMode" onclick="tracker.toggleAuthMode()" class="text-sm text-violet-600 hover:text-violet-700 font-medium">
+                Don't have an account? Sign up
+            </button>
+        </div>
+    </div>
+</div>
+
+<!-- Profile Modal -->
+<div id="profileModal" class="hidden fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4">
+    <div class="bg-white rounded-lg p-6 max-w-2xl w-full max-h-[90vh] overflow-y-auto transform transition-all">
+        <div class="flex justify-between items-center mb-6">
+            <h3 class="text-2xl font-bold text-gray-800">My Profile</h3>
+            <button onclick="tracker.hideProfileModal()" class="text-gray-400 hover:text-gray-600 transition">
+                <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path>
+                </svg>
+            </button>
+        </div>
+
+        <!-- Profile Info -->
+        <div class="mb-6">
+            <div class="flex items-center gap-4 mb-6 p-4 bg-gradient-to-r from-violet-50 to-purple-50 rounded-lg">
+                <div class="w-20 h-20 bg-gradient-to-br from-violet-500 to-purple-600 rounded-full flex items-center justify-center shadow-lg">
+                    <span class="text-white text-3xl font-bold" id="profileInitial">U</span>
+                </div>
+                <div class="flex-1">
+                    <h4 class="text-xl font-bold text-gray-800" id="profileName">User</h4>
+                    <p class="text-gray-600 text-sm" id="profileEmail">user@example.com</p>
+                </div>
+            </div>
+
+            <form id="profileForm" class="space-y-4">
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Username</label>
+                    <input type="text" id="userName" placeholder="Your username"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">Email Address</label>
+                    <input type="email" id="userEmail" placeholder="your.email@example.com"
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 transition">
+                </div>
+
+                <div>
+                    <label class="block text-sm font-semibold text-gray-700 mb-2">About Me</label>
+                    <textarea id="userBio" rows="3" placeholder="Tell us about yourself..."
+                        class="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 transition resize-none"></textarea>
+                </div>
+
+                <button type="submit" class="w-full bg-gradient-to-r from-violet-500 to-purple-600 hover:from-violet-600 hover:to-purple-700 focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 active:from-violet-700 active:to-purple-800 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md hover:shadow-lg">
+                    Save Changes
+                </button>
+            </form>
+        </div>
+
+        <!-- Statistics Summary -->
+        <div class="border-t border-gray-200 pt-6">
+            <h4 class="text-lg font-bold text-gray-800 mb-4">Performance Overview</h4>
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
+                <div class="bg-gradient-to-br from-violet-50 to-violet-100 rounded-lg p-4 text-center border border-violet-200 hover:shadow-md transition">
+                    <p class="text-3xl font-bold text-violet-600" id="profileTotalTasks">0</p>
+                    <p class="text-xs font-medium text-gray-600 mt-1">Total Tasks</p>
+                </div>
+                <div class="bg-gradient-to-br from-green-50 to-green-100 rounded-lg p-4 text-center border border-green-200 hover:shadow-md transition">
+                    <p class="text-3xl font-bold text-green-600" id="profileCompletedTasks">0</p>
+                    <p class="text-xs font-medium text-gray-600 mt-1">Completed</p>
+                </div>
+                <div class="bg-gradient-to-br from-blue-50 to-blue-100 rounded-lg p-4 text-center border border-blue-200 hover:shadow-md transition">
+                    <p class="text-3xl font-bold text-blue-600" id="profileProductivity">0%</p>
+                    <p class="text-xs font-medium text-gray-600 mt-1">Success Rate</p>
+                </div>
+                <div class="bg-gradient-to-br from-yellow-50 to-yellow-100 rounded-lg p-4 text-center border border-yellow-200 hover:shadow-md transition">
+                    <p class="text-3xl font-bold text-yellow-600" id="profileStreak">0</p>
+                    <p class="text-xs font-medium text-gray-600 mt-1">Day Streak</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Account Info -->
+        <div class="border-t border-gray-200 pt-6 mt-6">
+            <h4 class="text-lg font-bold text-gray-800 mb-4">Account Details</h4>
+            <div class="space-y-3 text-sm bg-gray-50 rounded-lg p-4">
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-600 font-medium">Member Since</span>
+                    <span class="font-semibold text-gray-800" id="memberSince">-</span>
+                </div>
+                <div class="flex justify-between items-center">
+                    <span class="text-gray-600 font-medium">Last Active</span>
+                    <span class="font-semibold text-gray-800" id="lastActive">-</span>
+                </div>
+                <div class="flex justify-between">
+                    <span class="text-gray-600">Total Time Tracked:</span>
+                    <span class="font-medium" id="totalTimeTracked">0h 0m</span>
+                </div>
+            </div>
+        </div>
+
+        <!-- Logout Button -->
+        <div class="border-t border-gray-200 pt-6 mt-6">
+            <button onclick="tracker.logout()" class="w-full bg-red-500 hover:bg-red-600 focus:outline-2 focus:outline-offset-2 focus:outline-red-500 active:bg-red-700 text-white px-6 py-3 rounded-lg font-semibold transition shadow-md hover:shadow-lg">
+                Logout
+            </button>
+        </div>
+    </div>
+</div>
+
+<header class="fixed w-full z-20 top-0 start-0 bg-white shadow-md">
+  <nav>
+      <div class="flex justify-between items-center mx-auto max-w-screen-xl p-4">
+          <!-- Logo -->
+          <a href="#" onclick="tracker.showPage('dashboard')" class="flex items-center space-x-2">
+              <img src="assets/Trackify-icon.png" alt="Trackify Logo" class="w-8 h-8 flex-shrink-0 object-contain">
+              <div class="flex flex-col">
+                  <span class="text-lg md:text-xl text-gray-800 font-bold whitespace-nowrap leading-tight">Trackify</span>
+                  <span class="text-[10px] text-gray-500 leading-none hidden sm:block">Track Your Productivity</span>
+              </div>
+          </a>
+
+          <!-- Desktop Menu -->
+          <div class="hidden md:flex items-center space-x-4">
+              <button id="notificationBtn" onclick="tracker.toggleNotifications()" class="relative text-violet-600 hover:text-violet-700 transition-all duration-200">
+                  <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+                  </svg>
+                  <span id="notifBadge" class="hidden absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-4 h-4 flex items-center justify-center">0</span>
+              </button>
+              
+              <div id="userMenuContainer"></div>
+          </div>
+
+          <!-- Mobile Menu Button -->
+          <button id="mobileMenuBtn" onclick="tracker.toggleMobileMenu()" class="md:hidden text-gray-600 hover:text-violet-600 transition">
+              <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+              </svg>
+          </button>
+      </div>
+  </nav>
+
+  <!-- Desktop Navigation -->
+  <nav class="hidden md:block bg-gray-50 border-t border-gray-200">
+      <div class="max-w-screen-xl px-4 py-3 mx-auto">
+          <ul class="flex flex-row font-medium space-x-8 text-sm">
+              <li>
+                  <a href="#" onclick="tracker.showPage('dashboard')" class="nav-link text-gray-700 hover:text-violet-600 transition" data-page="dashboard">Dashboard</a>
+              </li>
+              <li>
+                  <a href="#" onclick="tracker.showPage('tasks')" class="nav-link text-gray-700 hover:text-violet-600 transition" data-page="tasks">Tasks</a>
+              </li>
+              <li>
+                  <a href="#" onclick="tracker.showPage('analytics')" class="nav-link text-gray-700 hover:text-violet-600 transition" data-page="analytics">Analytics</a>
+              </li>
+              <li>
+                  <a href="#" onclick="tracker.showPage('settings')" class="nav-link text-gray-700 hover:text-violet-600 transition" data-page="settings">Settings</a>
+              </li>
+          </ul>
+      </div>
+  </nav>
+
+  <!-- Mobile Menu -->
+  <div id="mobileMenu" class="hidden md:hidden bg-white border-t border-gray-200">
+      <div class="px-4 py-3 space-y-3">
+          <!-- Mobile Navigation Links -->
+          <a href="#" onclick="tracker.showPage('dashboard'); tracker.toggleMobileMenu();" class="nav-link block py-2 text-gray-700 hover:text-violet-600 hover:bg-gray-50 rounded transition" data-page="dashboard">Dashboard</a>
+          <a href="#" onclick="tracker.showPage('tasks'); tracker.toggleMobileMenu();" class="nav-link block py-2 text-gray-700 hover:text-violet-600 hover:bg-gray-50 rounded transition" data-page="tasks">Tasks</a>
+          <a href="#" onclick="tracker.showPage('analytics'); tracker.toggleMobileMenu();" class="nav-link block py-2 text-gray-700 hover:text-violet-600 hover:bg-gray-50 rounded transition" data-page="analytics">Analytics</a>
+          <a href="#" onclick="tracker.showPage('settings'); tracker.toggleMobileMenu();" class="nav-link block py-2 text-gray-700 hover:text-violet-600 hover:bg-gray-50 rounded transition" data-page="settings">Settings</a>
+          
+          <!-- Mobile User Menu -->
+          <div class="border-t border-gray-200 pt-3 mt-3">
+              <div class="flex items-center justify-between">
+                  <button id="mobileNotificationBtn" onclick="tracker.toggleNotifications()" class="relative text-violet-600 hover:text-violet-700 transition p-2">
+                      <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"></path>
+                      </svg>
+                  </button>
+                  <div id="mobileUserMenuContainer"></div>
+              </div>
+          </div>
+      </div>
+  </div>
+</header>
+
+<main class="pt-32 p-8 max-w-7xl mx-auto">
+    <!-- Dashboard Page -->
+    <div id="dashboard-page" class="page">
+        <!-- Greeting -->
+        <div class="mb-6">
+            <h1 id="greetingText" class="text-3xl font-bold text-gray-800 mb-2">Good Morning</h1>
+            <p class="text-gray-600">Track your productivity with Trackify</p>
+        </div>
+        
+        <!-- Stats Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-white rounded-lg shadow-md p-6 transform transition hover:scale-105">
+                <div class="flex items-center">
+                    <div class="p-3 bg-blue-100 rounded-full">
+                        <svg class="w-6 h-6 text-blue-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v10a2 2 0 002 2h8a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"></path>
+                        </svg>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-600 text-sm">Total Tasks</p>
+                        <p id="totalTasks" class="text-2xl font-bold text-gray-800">0</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6 transform transition hover:scale-105">
+                <div class="flex items-center">
+                    <div class="p-3 bg-green-100 rounded-full">
+                        <svg class="w-6 h-6 text-green-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-600 text-sm">Completed</p>
+                        <p id="completedTasks" class="text-2xl font-bold text-gray-800">0</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6 transform transition hover:scale-105">
+                <div class="flex items-center">
+                    <div class="p-3 bg-yellow-100 rounded-full">
+                        <svg class="w-6 h-6 text-yellow-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path>
+                        </svg>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-600 text-sm">In Progress</p>
+                        <p id="inProgressTasks" class="text-2xl font-bold text-gray-800">0</p>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="bg-white rounded-lg shadow-md p-6 transform transition hover:scale-105">
+                <div class="flex items-center">
+                    <div class="p-3 bg-purple-100 rounded-full">
+                        <svg class="w-6 h-6 text-purple-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path>
+                        </svg>
+                    </div>
+                    <div class="ml-4">
+                        <p class="text-gray-600 text-sm">Productivity</p>
+                        <p id="productivityScore" class="text-2xl font-bold text-gray-800">0%</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Quick Add Task -->
+        <section class="mb-8">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4">Quick Add Task</h2>
+                <form id="quickTaskForm" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                    <input type="text" id="quickTaskInput" placeholder="Task title..." required
+                        class="md:col-span-3 px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 focus:border-transparent">
+                    <select id="quickCategorySelect" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500">
+                        <option value="Work">Work</option>
+                        <option value="Personal">Personal</option>
+                        <option value="Study">Study</option>
+                        <option value="Health">Health</option>
+                    </select>
+                    <select id="quickPrioritySelect" class="px-4 py-2 border border-gray-300 rounded-lg focus:outline-2 focus:outline-offset-2 focus:outline-violet-500">
+                        <option value="low">Low Priority</option>
+                        <option value="medium" selected>Medium Priority</option>
+                        <option value="high">High Priority</option>
+                    </select>
+                    <button type="submit" class="bg-violet-500 hover:bg-violet-600 focus:outline-2 focus:outline-offset-2 focus:outline-violet-500 active:bg-violet-700 text-white px-6 py-2 rounded-lg font-medium transition">
+                        Add Task
+                    </button>
+                </form>
+            </div>
+        </section>
+
+        <!-- Recent Tasks -->
+        <section class="mb-8">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4">Recent Tasks</h2>
+                <div id="recentTasksList" class="space-y-3"></div>
+            </div>
+        </section>
+
+        <!-- Pomodoro Timer -->
+        <section class="mb-8">
+            <div class="bg-white rounded-lg shadow-md p-6">
+                <h2 class="text-xl font-semibold mb-4">Pomodoro Timer</h2>
+                <div class="text-center">
+                    <div class="text-6xl font-mono font-bold text-gray-800 mb-4" id="timerDisplay">25:00</div>
+                    <div class="flex justify-center gap-4 mb-4">
+                        <button id="startTimer" class="bg-green-500 hover:bg-green-600 focus:outline-2 focus:outline-offset-2 focus:outline-green-500 active:bg-green-700 text-white px-6 py-2 rounded-lg font-medium transition">
+                            Start
+                        </button>
+                        <button id="pauseTimer" class="bg-yellow-500 hover:bg-yellow-600 focus:outline-2 focus:outline-offset-2 focus:outline-yellow-500 active:bg-yellow-700 text-white px-6 py-2 rounded-lg font-medium transition">
+                            Pause
+                        </button>
+                        <button id="resetTimer" class="bg-red-500 hover:bg-red-600 focus:outline-2 focus:outline-offset-2 focus:outline-red-500 active:bg-red-700 text-white px-6 py-2 rounded-lg font-medium transition">
+                            Reset
+                        </button>
+                    </div>
+                    <div class="flex justify-center gap-2">
+                        <button class="timer-preset bg-gray-200 hover:bg-gray-300 focus:outline-2 focus:outline-offset-2 focus:outline-gray-400 active:bg-gray-400 text-gray-700 px-3 py-1 rounded-md text-sm font-medium transition" data-minutes="25">25min</button>
+                        <button class="timer-preset bg-gray-200 hover:bg-gray-300 focus:outline-2 focus:outline-offset-2 focus:outline-gray-400 active:bg-gray-400 text-gray-700 px-3 py-1 rounded-md text-sm font-medium transition" data-minutes="15">15min</button>
+                        <button class="timer-preset bg-gray-200 hover:bg-gray-300 focus:outline-2 focus:outline-offset-2 focus:outline-gray-400 active:bg-gray-400 text-gray-700 px-3 py-1 rounded-md text-sm font-medium transition" data-minutes="5">5min</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <!-- Tasks Page -->
+    <div id="tasks-page" class="page hidden"></div>
+
+    <!-- Analytics Page -->
+    <div id="analytics-page" class="page hidden"></div>
+
+    <!-- Settings Page -->
+    <div id="settings-page" class="page hidden"></div>
+</main>
+
+<script src="js/app.js"></script>
+<script src="js/tasks-page.js"></script>
+<script src="js/analytics-page.js"></script>
+<script src="js/settings-page.js"></script>
+
+</body>
+</html>

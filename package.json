@@ -1,0 +1,12 @@
+{
+  "name": "productivity-app",
+  "version": "1.0.0",
+  "scripts": {
+    "dev": "tailwindcss --input ./src/input.css --output ./src/output.css --watch",
+    "build": "tailwindcss --input ./src/input.css --output ./src/output.css --minify"
+  },
+  "dependencies": {
+    "@tailwindcss/cli": "^4.1.17",
+    "tailwindcss": "^4.1.17"
+  }
+}
